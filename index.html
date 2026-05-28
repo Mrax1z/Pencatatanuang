@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hematly - Pencatat Keuangan & Scan Nota Premium</title>
+    <!-- Google Fonts: Outfit & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Tesseract.js -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        
+        <!-- Sidebar Navigation (Desktop) -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <span class="logo-icon"><i data-lucide="wallet"></i></span>
+                    <span class="logo-text">Hemat<span>ly</span></span>
+                </div>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="#dashboard" class="menu-item active" data-target="dashboard">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#scan-tambah" class="menu-item" data-target="scan-tambah">
+                    <i data-lucide="scan-line"></i>
+                    <span>Scan & Tambah</span>
+                </a>
+                <a href="#riwayat" class="menu-item" data-target="riwayat">
+                    <i data-lucide="history"></i>
+                    <span>Riwayat</span>
+                </a>
+                <a href="#settings" class="menu-item" data-target="settings">
+                    <i data-lucide="settings"></i>
+                    <span>Pengaturan</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="sync-status-indicator offline" id="connection-indicator">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Lokal (Belum Sync)</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- Mobile Header -->
+            <header class="mobile-header">
+                <div class="logo">
+                    <span class="logo-icon"><i data-lucide="wallet"></i></span>
+                    <span class="logo-text">Hemat<span>ly</span></span>
+                </div>
+                <div class="sync-status-indicator offline" id="connection-indicator-mobile">
+                    <span class="status-dot"></span>
+                </div>
+            </header>
+
+            <!-- Notification Toast -->
+            <div class="toast-container" id="toast-container"></div>
+
+            <!-- Page 1: Dashboard -->
+            <section id="dashboard" class="page-section active">
+                <div class="page-header">
+                    <div>
+                        <h1>Dashboard</h1>
+                        <p class="subtitle">Pantau kondisi keuangan dan anggaran Anda</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="btn btn-primary" onclick="navigateToPage('scan-tambah')">
+                            <i data-lucide="plus"></i> Catat Baru
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Financial Cards Grid -->
+                <div class="metrics-grid">
+                    <div class="metric-card card-gradient-primary">
+                        <div class="card-glow"></div>
+                        <div class="metric-header">
+                            <span>Total Pengeluaran Bulan Ini</span>
+                            <div class="metric-icon"><i data-lucide="trending-up"></i></div>
+                        </div>
+                        <div class="metric-value" id="dash-total-expense">Rp 0</div>
+                        <div class="metric-footer">
+                            <span id="dash-expense-percentage" class="neutral-text">0% dari anggaran bulanan</span>
+                        </div>
+                    </div>
+
+                    <div class="metric-card card-gradient-success">
+                        <div class="card-glow"></div>
+                        <div class="metric-header">
+                            <span>Sisa Anggaran Belanja</span>
+                            <div class="metric-icon" id="dash-budget-icon"><i data-lucide="check-circle-2"></i></div>
+                        </div>
+                        <div class="metric-value" id="dash-remaining-budget">Rp 0</div>
+                        <div class="metric-footer">
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" id="dash-budget-progress" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="metric-card card-gradient-info">
+                        <div class="card-glow"></div>
+                        <div class="metric-header">
+                            <span>Transaksi Terakhir</span>
+                            <div class="metric-icon"><i data-lucide="receipt"></i></div>
+                        </div>
+                        <div class="metric-value" id="dash-total-transactions">0</div>
+                        <div class="metric-footer">
+                            <span id="dash-latest-sync" class="neutral-text">Data disimpan secara lokal</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="charts-grid">
+                    <div class="chart-card glass-card">
+                        <h3>Distribusi Pengeluaran</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card glass-card">
+                        <h3>Tren Pengeluaran Mingguan</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Transactions Mini List -->
+                <div class="recent-transactions-container glass-card">
+                    <div class="section-header">
+                        <h3>Transaksi Terbaru</h3>
+                        <a href="#riwayat" onclick="navigateToPage('riwayat')" class="link-btn">Lihat Semua <i data-lucide="arrow-right"></i></a>
+                    </div>
+                    <div class="recent-list" id="dashboard-recent-list">
+                        <!-- Loaded dynamically -->
+                        <div class="empty-state">
+                            <i data-lucide="folder-open"></i>
+                            <p>Belum ada transaksi tercatat</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Page 2: Scan & Tambah -->
+            <section id="scan-tambah" class="page-section">
+                <div class="page-header">
+                    <div>
+                        <h1>Scan & Tambah</h1>
+                        <p class="subtitle">Unggah nota belanja Anda untuk dibaca otomatis atau catat manual</p>
+                    </div>
+                </div>
+
+                <div class="scan-grid">
+                    <!-- Left: Receipt Upload & Preview -->
+                    <div class="scan-uploader-panel glass-card">
+                        <h3>Scan Nota (OCR)</h3>
+                        <p class="panel-desc">Gunakan kamera atau unggah file nota untuk mengekstrak nominal belanja secara otomatis</p>
+                        
+                        <div class="dropzone" id="receipt-dropzone">
+                            <input type="file" id="receipt-file-input" accept="image/*" capture="environment" style="display:none;">
+                            <div class="dropzone-content">
+                                <div class="dropzone-icon"><i data-lucide="camera"></i></div>
+                                <h4>Ambil Foto atau Seret Gambar</h4>
+                                <p>Format: JPG, PNG, WebP (Maks 10MB)</p>
+                                <button type="button" class="btn btn-secondary mt-3" onclick="document.getElementById('receipt-file-input').click()">
+                                    Pilih File / Buka Kamera
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Scan Status / Loader -->
+                        <div class="scan-status-container" id="scan-status-container" style="display:none;">
+                            <div class="scanner-line"></div>
+                            <div class="ocr-progress-info">
+                                <div class="spinner"></div>
+                                <div class="ocr-status-texts">
+                                    <h4 id="ocr-status-heading">Sedang memproses gambar...</h4>
+                                    <div class="progress-bar-container mini mt-2">
+                                        <div class="progress-bar" id="ocr-progress-bar" style="width: 0%"></div>
+                                    </div>
+                                    <p id="ocr-status-subtext" class="neutral-text mt-1">Mengompresi gambar...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Image Preview and OCR Raw Output -->
+                        <div class="receipt-preview-container" id="receipt-preview-container" style="display:none;">
+                            <div class="preview-header">
+                                <span>Preview Nota</span>
+                                <button class="btn-icon" id="btn-remove-preview" title="Hapus Nota"><i data-lucide="x"></i></button>
+                            </div>
+                            <div class="preview-img-wrapper">
+                                <img id="receipt-preview-img" src="" alt="Receipt Preview">
+                            </div>
+                            <div class="ocr-raw-box mt-3">
+                                <details>
+                                    <summary>Lihat Hasil Pemindaian Teks Mentah (OCR Raw)</summary>
+                                    <pre id="ocr-raw-text" class="mt-2"></pre>
+                                </details>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Expense Form -->
+                    <div class="expense-form-panel glass-card">
+                        <div class="panel-header-row">
+                            <h3>Detail Pengeluaran</h3>
+                            <button type="button" class="btn btn-text btn-sm text-rose" id="btn-clear-form" style="display:none;">
+                                <i data-lucide="rotate-ccw"></i> Reset Form
+                            </button>
+                        </div>
+
+                        <!-- Floating Notification Alert for Extracted Values -->
+                        <div class="ocr-helper-alert" id="ocr-helper-alert" style="display:none;">
+                            <div class="alert-icon"><i data-lucide="sparkles"></i></div>
+                            <div class="alert-content">
+                                <strong>Nota berhasil discan!</strong>
+                                <p>Sistem menemukan nilai pengeluaran. Klik tombol di bawah untuk memasukkannya ke form:</p>
+                                <div class="helper-chips mt-2" id="ocr-helper-chips">
+                                    <!-- Dynamic Extracted Chips -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <form id="expense-form">
+                            <input type="hidden" id="expense-id">
+                            
+                            <div class="form-group">
+                                <label for="expense-title">Nama Pengeluaran / Toko <span class="required">*</span></label>
+                                <div class="input-icon-wrapper">
+                                    <i data-lucide="shopping-bag" class="input-icon"></i>
+                                    <input type="text" id="expense-title" required placeholder="Contoh: Indomaret, Listrik PLN, Bakso Soni">
+                                </div>
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label for="expense-amount">Nominal Pengeluaran (Rp) <span class="required">*</span></label>
+                                    <div class="input-icon-wrapper">
+                                        <span class="input-prefix">Rp</span>
+                                        <input type="text" id="expense-amount" required placeholder="0" autocomplete="off">
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="expense-date">Tanggal Transaksi <span class="required">*</span></label>
+                                    <div class="input-icon-wrapper">
+                                        <i data-lucide="calendar" class="input-icon"></i>
+                                        <input type="date" id="expense-date" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label for="expense-category">Kategori <span class="required">*</span></label>
+                                    <div class="input-icon-wrapper">
+                                        <i data-lucide="tag" class="input-icon"></i>
+                                        <select id="expense-category" required>
+                                            <option value="" disabled selected>Pilih Kategori</option>
+                                            <option value="Makanan & Minuman">Makanan & Minuman</option>
+                                            <option value="Belanja Bulanan">Belanja Bulanan</option>
+                                            <option value="Transportasi">Transportasi</option>
+                                            <option value="Tagihan & Utilitas">Tagihan & Utilitas</option>
+                                            <option value="Hiburan & Rekreasi">Hiburan & Rekreasi</option>
+                                            <option value="Kesehatan">Kesehatan</option>
+                                            <option value="Lainnya">Lainnya</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="expense-payment">Metode Pembayaran</label>
+                                    <div class="input-icon-wrapper">
+                                        <i data-lucide="credit-card" class="input-icon"></i>
+                                        <select id="expense-payment">
+                                            <option value="Tunai">Tunai</option>
+                                            <option value="Transfer Bank">Transfer Bank</option>
+                                            <option value="E-Wallet">E-Wallet (Dana/OVO/GoPay/QRIS)</option>
+                                            <option value="Kartu Kredit/Debit">Kartu Kredit/Debit</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="expense-notes">Catatan Tambahan</label>
+                                <textarea id="expense-notes" rows="3" placeholder="Tambahkan catatan jika diperlukan..."></textarea>
+                            </div>
+
+                            <!-- Compressed Image Base64 Data Holder -->
+                            <input type="hidden" id="expense-receipt-data">
+
+                            <button type="submit" class="btn btn-primary btn-block mt-4" id="btn-submit-expense">
+                                <i data-lucide="save"></i> Simpan Transaksi
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Page 3: Riwayat -->
+            <section id="riwayat" class="page-section">
+                <div class="page-header">
+                    <div>
+                        <h1>Riwayat Pengeluaran</h1>
+                        <p class="subtitle">Kelola, cari, dan ekspor seluruh transaksi keuangan Anda</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="btn btn-secondary" id="btn-export-csv">
+                            <i data-lucide="download"></i> Ekspor CSV (Excel)
+                        </button>
+                        <button class="btn btn-secondary" id="btn-export-json">
+                            <i data-lucide="file-json"></i> Ekspor JSON Backup
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search & Filters -->
+                <div class="filters-card glass-card">
+                    <div class="search-box-row">
+                        <div class="input-icon-wrapper search-input-container">
+                            <i data-lucide="search" class="input-icon"></i>
+                            <input type="text" id="filter-search" placeholder="Cari berdasarkan nama toko atau catatan...">
+                        </div>
+                    </div>
+                    
+                    <div class="filters-inputs-grid mt-3">
+                        <div class="form-group mb-0">
+                            <label>Kategori</label>
+                            <select id="filter-category">
+                                <option value="">Semua Kategori</option>
+                                <option value="Makanan & Minuman">Makanan & Minuman</option>
+                                <option value="Belanja Bulanan">Belanja Bulanan</option>
+                                <option value="Transportasi">Transportasi</option>
+                                <option value="Tagihan & Utilitas">Tagihan & Utilitas</option>
+                                <option value="Hiburan & Rekreasi">Hiburan & Rekreasi</option>
+                                <option value="Kesehatan">Kesehatan</option>
+                                <option value="Lainnya">Lainnya</option>
+                            </select>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label>Tanggal Mulai</label>
+                            <input type="date" id="filter-start-date">
+                        </div>
+                        <div class="form-group mb-0">
+                            <label>Tanggal Selesai</label>
+                            <input type="date" id="filter-end-date">
+                        </div>
+                        <div class="form-group mb-0 flex-end-container">
+                            <button type="button" class="btn btn-secondary btn-block" id="btn-reset-filters">
+                                <i data-lucide="rotate-ccw"></i> Reset Filter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transactions Count & Summary -->
+                <div class="history-meta mt-4">
+                    <span id="history-total-count" class="neutral-text">Menampilkan 0 transaksi</span>
+                    <span id="history-filtered-sum" class="total-highlight">Total: Rp 0</span>
+                </div>
+
+                <!-- Transactions Table/List -->
+                <div class="history-list-container mt-3" id="history-list-container">
+                    <!-- Loaded dynamically -->
+                </div>
+            </section>
+
+            <!-- Page 4: Settings & Sync -->
+            <section id="settings" class="page-section">
+                <div class="page-header">
+                    <div>
+                        <h1>Pengaturan & Sinkronisasi</h1>
+                        <p class="subtitle">Kelola budget bulanan dan hubungkan dengan Google Sheets</p>
+                    </div>
+                </div>
+
+                <div class="settings-grid">
+                    <!-- Left: Budget Settings -->
+                    <div class="settings-card glass-card">
+                        <h3>Pengaturan Anggaran (Budget)</h3>
+                        <p class="panel-desc">Batasi pengeluaran bulanan Anda untuk mendapat notifikasi saat limit mendekati batas</p>
+                        
+                        <form id="budget-settings-form" class="mt-4">
+                            <div class="form-group">
+                                <label for="setting-budget">Anggaran Bulanan (Rp)</label>
+                                <div class="input-icon-wrapper">
+                                    <span class="input-prefix">Rp</span>
+                                    <input type="text" id="setting-budget" placeholder="Contoh: 3.000.000">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary mt-3">Simpan Anggaran</button>
+                        </form>
+                    </div>
+
+                    <!-- Right: Google Sheets Integration -->
+                    <div class="settings-card glass-card">
+                        <h3>Integrasi Google Sheets</h3>
+                        <p class="panel-desc">Simpan pengeluaran Anda langsung ke spreadsheet Google Sheet pribadi Anda</p>
+                        
+                        <div class="sync-status-box mt-3 offline" id="settings-sync-box">
+                            <div class="sync-status-icon"><i data-lucide="cloud-off"></i></div>
+                            <div class="sync-status-info">
+                                <h4 id="sync-status-title">Google Sheets Belum Terhubung</h4>
+                                <p id="sync-status-desc" class="neutral-text">Data hanya disimpan di browser lokal perangkat ini.</p>
+                            </div>
+                        </div>
+
+                        <form id="google-sheets-form" class="mt-4">
+                            <div class="form-group">
+                                <label for="setting-sheets-url">Google Apps Script Web App URL</label>
+                                <div class="input-icon-wrapper">
+                                    <i data-lucide="link" class="input-icon"></i>
+                                    <input type="url" id="setting-sheets-url" placeholder="https://script.google.com/macros/s/.../exec">
+                                </div>
+                            </div>
+                            <div class="settings-actions mt-3">
+                                <button type="submit" class="btn btn-primary" id="btn-save-sheets-url">Hubungkan & Simpan</button>
+                                <button type="button" class="btn btn-secondary" id="btn-test-sheets" style="display:none;">Tes Koneksi</button>
+                                <button type="button" class="btn btn-success" id="btn-sync-all" style="display:none;">
+                                    <i data-lucide="refresh-cw"></i> Sync Semua Data
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Google Sheets Setup Guide -->
+                <div class="guide-card glass-card mt-4">
+                    <h3>Cara Menghubungkan Google Sheets (Hanya 2 Menit!)</h3>
+                    <div class="guide-steps mt-3">
+                        <ol>
+                            <li>Buat spreadsheet baru di <strong><a href="https://sheets.new" target="_blank" class="text-primary">Google Sheets</a></strong>.</li>
+                            <li>Buka menu <strong>Ekstensi (Extensions)</strong> -> <strong>Apps Script</strong>.</li>
+                            <li>Hapus semua kode bawaan, lalu tempelkan (paste) kode skrip berikut ke editor Apps Script:</li>
+                        </ol>
+                        
+                        <div class="code-box-container mt-3">
+                            <div class="code-box-header">
+                                <span>Code.gs</span>
+                                <button class="btn btn-text btn-sm" id="btn-copy-code"><i data-lucide="copy"></i> Copy Code</button>
+                            </div>
+                            <pre class="code-editor-box" id="apps-script-code">
+/* Google Apps Script untuk Aplikasi Hematly */
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  
+  // Format Header jika spreadsheet masih kosong
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["ID Transaksi", "Tanggal", "Nama Toko / Pengeluaran", "Nominal", "Kategori", "Pembayaran", "Catatan", "Waktu Sync"]);
+    // Format baris pertama menjadi Bold
+    sheet.getRange(1, 1, 1, 8).setFontWeight("bold").setBackground("#e0f2fe");
+  }
+  
+  try {
+    var data = JSON.parse(e.postData.contents);
+    
+    // Jika hanya tes koneksi
+    if (data.action === "test") {
+      return ContentService.createTextOutput(JSON.stringify({ "status": "success", "message": "Koneksi Berhasil!" }))
+                           .setMimeType(ContentService.MimeType.JSON);
+    }
+    
+    // Menyimpan data pengeluaran baru
+    if (data.action === "save") {
+      var expense = data.expense;
+      sheet.appendRow([
+        expense.id,
+        expense.date,
+        expense.title,
+        Number(expense.amount),
+        expense.category,
+        expense.payment || "Tunai",
+        expense.notes || "",
+        new Date().toISOString()
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ "status": "success", "message": "Transaksi berhasil disimpan ke Google Sheets!" }))
+                           .setMimeType(ContentService.MimeType.JSON);
+    }
+    
+    // Sinkronisasi Massal (Bulk Sync)
+    if (data.action === "bulk-sync") {
+      var expenses = data.expenses;
+      var count = 0;
+      
+      // Ambil ID yang sudah ada untuk menghindari duplikasi
+      var existingIds = [];
+      var lastRow = sheet.getLastRow();
+      if (lastRow > 1) {
+        var range = sheet.getRange(2, 1, lastRow - 1, 1);
+        var values = range.getValues();
+        for (var i = 0; i < values.length; i++) {
+          existingIds.push(values[i][0].toString());
+        }
+      }
+      
+      for (var j = 0; j < expenses.length; j++) {
+        var exp = expenses[j];
+        if (existingIds.indexOf(exp.id.toString()) === -1) {
+          sheet.appendRow([
+            exp.id,
+            exp.date,
+            exp.title,
+            Number(exp.amount),
+            exp.category,
+            exp.payment || "Tunai",
+            exp.notes || "",
+            new Date().toISOString()
+          ]);
+          count++;
+        }
+      }
+      
+      return ContentService.createTextOutput(JSON.stringify({ "status": "success", "message": count + " data baru berhasil disinkronkan!" }))
+                           .setMimeType(ContentService.MimeType.JSON);
+    }
+    
+  } catch (error) {
+    return ContentService.createTextOutput(JSON.stringify({ "status": "error", "message": error.toString() }))
+                         .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+// Tambahkan dukungan CORS
+function doOptions(e) {
+  var output = HtmlService.createHtmlOutput("");
+  var response = output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  return response;
+}
+                            </pre>
+                        </div>
+                        
+                        <ol start="4" class="mt-3">
+                            <li>Klik ikon Simpan (Save).</li>
+                            <li>Klik tombol <strong>Terapkan (Deploy)</strong> -> <strong>Penerapan baru (New deployment)</strong>.</li>
+                            <li>Pilih jenis penerapan: <strong>Aplikasi web (Web app)</strong>.</li>
+                            <li>Konfigurasi:
+                                <ul>
+                                    <li>Deskripsi: Hematly Sync</li>
+                                    <li>Jalankan sebagai (Execute as): <strong>Saya (email Anda)</strong></li>
+                                    <li>Siapa yang memiliki akses (Who has access): <strong>Siapa saja (Anyone)</strong> (Ini aman karena skrip Anda hanya dapat diakses melalui URL acak unik ini)</li>
+                                </ul>
+                            </li>
+                            <li>Klik <strong>Terapkan (Deploy)</strong>. Anda mungkin perlu memberikan izin otorisasi Google untuk pertama kali.</li>
+                            <li>Salin <strong>URL Aplikasi Web (Web App URL)</strong> yang muncul dan paste-kan ke kolom input di atas.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- Database Utilities (Backup & Reset) -->
+                <div class="settings-card glass-card mt-4">
+                    <h3>Utilitas Data & Cadangan</h3>
+                    <p class="panel-desc">Kelola penyimpanan lokal aplikasi Anda secara aman</p>
+                    
+                    <div class="danger-zone-grid mt-4">
+                        <div class="utility-action-box">
+                            <h4>Pulihkan Data Cadangan (Restore)</h4>
+                            <p class="neutral-text">Muat file cadangan JSON Hematly untuk memulihkan seluruh riwayat pengeluaran Anda.</p>
+                            <input type="file" id="import-json-file" accept=".json" style="display:none;">
+                            <button class="btn btn-secondary mt-2" onclick="document.getElementById('import-json-file').click()">
+                                <i data-lucide="upload"></i> Unggah File Cadangan
+                            </button>
+                        </div>
+                        <div class="utility-action-box danger-border">
+                            <h4 class="text-rose">Hapus Seluruh Data</h4>
+                            <p class="neutral-text">Ini akan menghapus seluruh data pengeluaran dan pengaturan anggaran di browser ini. Tindakan ini tidak dapat dibatalkan.</p>
+                            <button class="btn btn-danger mt-2" id="btn-clear-database">
+                                <i data-lucide="trash-2"></i> Reset Aplikasi
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Bottom Navigation Bar (Mobile only) -->
+        <nav class="mobile-nav">
+            <a href="#dashboard" class="mobile-nav-item active" data-target="dashboard">
+                <i data-lucide="layout-dashboard"></i>
+                <span>Dash</span>
+            </a>
+            <a href="#scan-tambah" class="mobile-nav-item" data-target="scan-tambah">
+                <i data-lucide="scan-line"></i>
+                <span>Scan</span>
+            </a>
+            <a href="#riwayat" class="mobile-nav-item" data-target="riwayat">
+                <i data-lucide="history"></i>
+                <span>Riwayat</span>
+            </a>
+            <a href="#settings" class="mobile-nav-item" data-target="settings">
+                <i data-lucide="settings"></i>
+                <span>Setting</span>
+            </a>
+        </nav>
+
+        <!-- Receipt Viewer Modal -->
+        <div class="modal-backdrop" id="receipt-modal" style="display:none;">
+            <div class="modal-card glass-card">
+                <div class="modal-header">
+                    <h3 id="modal-receipt-title">Detail Nota Belanja</h3>
+                    <button class="btn-icon" id="btn-close-modal"><i data-lucide="x"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-img-wrapper">
+                        <img id="modal-receipt-img" src="" alt="Nota Scan">
+                    </div>
+                    <div class="modal-meta-info mt-3" id="modal-receipt-meta">
+                        <!-- Filled in JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Initialization and Main Logic Scripts -->
+    <script src="app.js"></script>
+    <script>
+        // Initialize lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>

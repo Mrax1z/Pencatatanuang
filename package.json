@@ -1,0 +1,10 @@
+{
+  "name": "hematly-expense-tracker",
+  "version": "1.0.0",
+  "description": "Pencatat Keuangan Premium dengan Scan Nota & Google Sheets Sync",
+  "scripts": {
+    "dev": "npx serve",
+    "start": "npx serve"
+  },
+  "dependencies": {}
+}
